@@ -1,0 +1,2677 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lịch Kỳ Nghỉ & Date Bingo (25/12 – 10/01)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Be Vietnam Pro"', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#fff5f2',
+              100: '#ffe6df',
+              200: '#ffd0c3',
+              500: '#e85d3f',
+              600: '#d4482a',
+              700: '#b3381e',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+      background-color: #faf9f6;
+      color: #1c1917;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .editable-hover {
+      border-radius: 0.375rem;
+      transition: background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .editable-hover:hover {
+      background-color: rgba(231, 229, 228, 0.55);
+      box-shadow: 0 0 0 2px rgba(231, 229, 228, 0.55);
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-slide {
+      animation: fadeSlide 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-20 selection:bg-brand-100 selection:text-brand-700">
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-[calc(100vw-2rem)]"></div>
+
+  <!-- Modal Container -->
+  <div id="modal-backdrop" class="hidden fixed inset-0 z-40 bg-stone-900/45 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div id="modal-content" class="bg-white rounded-2xl shadow-2xl border border-stone-200 w-full max-w-lg max-h-[88vh] overflow-y-auto p-5 sm:p-6 animate-fade-slide"></div>
+  </div>
+
+  <!-- App Root -->
+  <div id="app" class="max-w-7xl mx-auto px-3 sm:px-6 pt-4 sm:pt-7"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'vn_holiday_planner_2026_v4';
+      const MAX_UNDO = 15;
+
+      const COLOR_THEMES = {
+        rose: {
+          label: 'Hồng san hô',
+          cardBg: 'bg-rose-50/70',
+          border: 'border-rose-200',
+          badge: 'bg-rose-100 text-rose-800 border-rose-200',
+          dot: 'bg-rose-500'
+        },
+        amber: {
+          label: 'Vàng hổ phách',
+          cardBg: 'bg-amber-50/70',
+          border: 'border-amber-200',
+          badge: 'bg-amber-100 text-amber-800 border-amber-200',
+          dot: 'bg-amber-500'
+        },
+        emerald: {
+          label: 'Xanh ngọc',
+          cardBg: 'bg-emerald-50/70',
+          border: 'border-emerald-200',
+          badge: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+          dot: 'bg-emerald-500'
+        },
+        sky: {
+          label: 'Xanh trời',
+          cardBg: 'bg-sky-50/70',
+          border: 'border-sky-200',
+          badge: 'bg-sky-100 text-sky-800 border-sky-200',
+          dot: 'bg-sky-500'
+        },
+        violet: {
+          label: 'Tím oải hương',
+          cardBg: 'bg-violet-50/70',
+          border: 'border-violet-200',
+          badge: 'bg-violet-100 text-violet-800 border-violet-200',
+          dot: 'bg-violet-500'
+        }
+      };
+
+      const STATUS_PRESETS = [
+        'Dự kiến',
+        'Linh hoạt',
+        'Trống',
+        '🚫 Không gặp được'
+      ];
+
+      const CHECKLIST_TAG_PRESETS = [
+        '🔍 Cần tìm hiểu',
+        '📦 Chuẩn bị đồ',
+        '📅 Cần đặt trước',
+        '✓ Đã rõ'
+      ];
+
+      function createDefaultState() {
+        return {
+          title: 'Lịch Kỳ Nghỉ & Date Bingo (25/12 – 10/01)',
+          subtitle: 'Bấm trực tiếp vào bất kỳ chữ, nhãn hay ghi chú nào để chỉnh sửa ngay tại chỗ • Tự động lưu trình duyệt',
+          activeTab: 'timeline', // 'timeline' | 'checklist' | 'combos' | 'bingo'
+          timelineFilter: 'all', // 'all' | 'available' | 'unavailable' | 'research'
+          milestones: [
+            { id: 'ms-1', text: '📚 07/12: GF thi (giữ lịch nhẹ quanh ngày ôn thi)' },
+            { id: 'ms-2', text: '✈️ 25/12: Đáp Nội Bài buổi trưa (~12:00), về nhà ~14:00' },
+            { id: 'ms-3', text: '🛫 10/01: Bay quay lại Hong Kong' }
+          ],
+          days: [
+            {
+              id: '2026-12-25',
+              dateStr: '25/12',
+              dow: 'T6',
+              status: 'Dự kiến',
+              note: 'Ngày đầu về Hà Nội — ưu tiên gần, nhẹ nhàng',
+              comboId: null,
+              tasks: [
+                { id: 't-25-1', text: 'Đáp sân bay buổi trưa, về nhà ~14:00', done: false, research: false },
+                { id: 't-25-2', text: 'Chiều/Tối: Đi mall + cà phê', done: false, research: false },
+                { id: 't-25-3', text: 'Đêm: Bạn Goop qua nhà chơi qua đêm (tuỳ hôm)', done: false, research: false }
+              ]
+            },
+            {
+              id: '2026-12-26',
+              dateStr: '26/12',
+              dow: 'T7',
+              status: 'Dự kiến',
+              note: '',
+              comboId: null,
+              tasks: [
+                { id: 't-26-1', text: 'Đi cắt tóc + đi cắt kính + ăn trưa', done: false, research: false },
+                { id: 't-26-2', text: 'Đêm: Bạn Goop qua nhà chơi qua đêm (tuỳ hôm)', done: false, research: false }
+              ]
+            },
+            {
+              id: '2026-12-27',
+              dateStr: '27/12',
+              dow: 'CN',
+              status: 'Linh hoạt',
+              note: 'Chủ Nhật có suất múa rối nước 09:30 sáng',
+              comboId: null,
+              tasks: [
+                { id: 't-27-1', text: 'Đêm: Bạn Goop qua nhà chơi qua đêm (tuỳ hôm)', done: false, research: false }
+              ]
+            },
+            {
+              id: '2026-12-28',
+              dateStr: '28/12',
+              dow: 'T2',
+              status: 'Linh hoạt',
+              note: '',
+              comboId: null,
+              tasks: [
+                { id: 't-28-1', text: 'Đêm: Bạn Goop qua nhà chơi qua đêm (tuỳ hôm)', done: false, research: false }
+              ]
+            },
+            {
+              id: '2026-12-29',
+              dateStr: '29/12',
+              dow: 'T3',
+              status: 'Trống',
+              note: '',
+              comboId: null,
+              tasks: []
+            },
+            {
+              id: '2026-12-30',
+              dateStr: '30/12',
+              dow: 'T4',
+              status: 'Dự kiến',
+              note: '',
+              comboId: null,
+              tasks: [
+                { id: 't-30-1', text: '17:00 – 20:00: Chụp ảnh ("Vũ Anh làm staff chụp ảnh cho tui!")', done: false, research: false }
+              ]
+            },
+            {
+              id: '2026-12-31',
+              dateStr: '31/12',
+              dow: 'T5',
+              status: '🚫 Không gặp được',
+              note: 'Hai đứa không gặp được hôm nay',
+              comboId: null,
+              tasks: []
+            },
+            {
+              id: '2027-01-01',
+              dateStr: '01/01',
+              dow: 'T6',
+              status: '🚫 Không gặp được',
+              note: 'Hai đứa không gặp được hôm nay',
+              comboId: null,
+              tasks: []
+            },
+            {
+              id: '2027-01-02',
+              dateStr: '02/01',
+              dow: 'T7',
+              status: 'Dự kiến',
+              note: '',
+              comboId: null,
+              tasks: [
+                { id: 't-02-1', text: 'Đi chơi chiều', done: false, research: false },
+                { id: 't-02-2', text: 'Qua đêm homestay', done: false, research: true }
+              ]
+            },
+            {
+              id: '2027-01-03',
+              dateStr: '03/01',
+              dow: 'CN',
+              status: 'Dự kiến',
+              note: '',
+              comboId: null,
+              tasks: [
+                { id: 't-03-1', text: 'Trả phòng homestay sáng/trưa', done: false, research: false }
+              ]
+            },
+            {
+              id: '2027-01-04',
+              dateStr: '04/01',
+              dow: 'T2',
+              status: 'Trống',
+              note: '',
+              comboId: null,
+              tasks: []
+            },
+            {
+              id: '2027-01-05',
+              dateStr: '05/01',
+              dow: 'T3',
+              status: '🚫 Không gặp được',
+              note: 'Hai đứa không gặp được hôm nay',
+              comboId: null,
+              tasks: []
+            },
+            {
+              id: '2027-01-06',
+              dateStr: '06/01',
+              dow: 'T4',
+              status: '🚫 Không gặp được',
+              note: 'Hai đứa không gặp được hôm nay',
+              comboId: null,
+              tasks: []
+            },
+            {
+              id: '2027-01-07',
+              dateStr: '07/01',
+              dow: 'T5',
+              status: 'Linh hoạt',
+              note: '',
+              comboId: null,
+              tasks: []
+            },
+            {
+              id: '2027-01-08',
+              dateStr: '08/01',
+              dow: 'T6',
+              status: 'Linh hoạt',
+              note: '',
+              comboId: null,
+              tasks: []
+            },
+            {
+              id: '2027-01-09',
+              dateStr: '09/01',
+              dow: 'T7',
+              status: 'Dự kiến',
+              note: '',
+              comboId: null,
+              tasks: [
+                { id: 't-09-1', text: 'Sắp xếp đồ chuẩn bị bay', done: false, research: false }
+              ]
+            },
+            {
+              id: '2027-01-10',
+              dateStr: '10/01',
+              dow: 'CN',
+              status: 'Dự kiến',
+              note: '',
+              comboId: null,
+              tasks: [
+                { id: 't-10-1', text: 'Bay quay lại Hong Kong', done: false, research: false }
+              ]
+            }
+          ],
+          checklists: [
+            {
+              id: 'cl-1',
+              title: '🎭 Đặt vé Múa rối nước Thăng Long',
+              tag: '🔍 Cần tìm hiểu',
+              note: '57B Đinh Tiên Hoàng (bờ Hồ Gươm). Diễn ~50p/suất vào 13:45, 15:00, 16:10, 17:20, 18:30, 20:00, 21:15 hằng ngày; riêng Chủ Nhật có thêm suất 09:30. Vé 100k (xa) / 150k (giữa rạp đẹp nhất) / 200k (hàng đầu).',
+              items: [
+                {
+                  id: 'cli-1-1',
+                  text: 'Chốt ngày & khung giờ đi xem (gợi ý CN 27/12)',
+                  done: false,
+                  dateRef: '27/12'
+                },
+                {
+                  id: 'cli-1-2',
+                  text: 'Đặt vé online hoặc qua quầy trước giờ diễn 20–30 phút (ưu tiên hạng 150k)',
+                  done: false,
+                  dateRef: ''
+                }
+              ]
+            },
+            {
+              id: 'cl-2',
+              title: '🎬 Thuê phòng xem phim riêng',
+              tag: '🔍 Cần tìm hiểu',
+              note: 'Tìm quán café phim / cine-box riêng tư, sạch sẽ ở khu vực thuận đường hai đứa.',
+              items: [
+                {
+                  id: 'cli-2-1',
+                  text: 'Chốt ngày đi xem (gợi ý 04/01 hoặc ngày trống sau Tết Dương)',
+                  done: false,
+                  dateRef: '04/01'
+                },
+                {
+                  id: 'cli-2-2',
+                  text: 'Chọn 2–3 quán cine-box/café phim và xem bảng giá theo giờ + combo đồ ăn',
+                  done: false,
+                  dateRef: ''
+                },
+                {
+                  id: 'cli-2-3',
+                  text: 'Nhắn tin đặt phòng trước & chốt list phim muốn xem',
+                  done: false,
+                  dateRef: ''
+                }
+              ]
+            },
+            {
+              id: 'cl-3',
+              title: '🏡 Thuê homestay qua đêm (02/01 – 03/01)',
+              tag: '🔍 Cần tìm hiểu',
+              note: 'Check-in chiều 02/01, check-out trưa 03/01.',
+              items: [
+                {
+                  id: 'cli-3-1',
+                  text: 'Chốt khu vực ở Hà Nội & ngân sách dự kiến cho 1 đêm',
+                  done: false,
+                  dateRef: '02/01'
+                },
+                {
+                  id: 'cli-3-2',
+                  text: 'Chọn phòng có bếp/máy chiếu nếu muốn kết hợp Nấu ăn hoặc Xem phim',
+                  done: false,
+                  dateRef: ''
+                },
+                {
+                  id: 'cli-3-3',
+                  text: 'Hỏi giờ check-in/check-out, chỗ gửi xe và cọc giữ phòng',
+                  done: false,
+                  dateRef: ''
+                }
+              ]
+            }
+          ],
+          combos: [
+            {
+              id: 'combo-a',
+              code: 'Gói A',
+              title: 'Hoàn Kiếm & Phố Cổ',
+              color: 'rose',
+              note: 'Tuyến đi bộ quanh bờ Hồ, khớp luôn suất múa rối nước.',
+              steps: [
+                { id: 'cs-a-1', text: 'Ra phố Hàng Quạt làm nhẫn', research: false },
+                { id: 'cs-a-2', text: 'Xem múa rối nước Thăng Long', research: true },
+                { id: 'cs-a-3', text: 'Đi ăn & đi bộ quanh Hồ Gươm', research: false }
+              ]
+            },
+            {
+              id: 'combo-b',
+              code: 'Gói B',
+              title: 'Workshop & FTU',
+              color: 'amber',
+              note: 'Nên đi ngày thường (T2–T6) để đúng nhịp sinh viên.',
+              steps: [
+                { id: 'cs-b-1', text: 'Workshop làm vòng tay', research: false },
+                { id: 'cs-b-2', text: 'FTU tour', research: false },
+                { id: 'cs-b-3', text: 'Chụp photobooth', research: false }
+              ]
+            },
+            {
+              id: 'combo-c',
+              code: 'Gói C',
+              title: 'Thăm BK',
+              color: 'sky',
+              note: 'Gặp hội bạn Bách Khoa ăn trưa hoặc ăn tối.',
+              steps: [
+                { id: 'cs-c-1', text: 'Thăm BK (HUST)', research: false },
+                { id: 'cs-c-2', text: 'Đi ăn với mấy bạn BK + hoạt động tự do', research: false }
+              ]
+            },
+            {
+              id: 'combo-d',
+              code: 'Gói D',
+              title: 'Thuê Phòng Xem Phim',
+              color: 'violet',
+              note: 'Chill riêng tư trong cine-box / café phim.',
+              steps: [
+                { id: 'cs-d-1', text: 'Thuê phòng xem phim riêng', research: true },
+                { id: 'cs-d-2', text: 'Ăn uống / dạo chill tự do', research: false }
+              ]
+            },
+            {
+              id: 'combo-e',
+              code: 'Gói E',
+              title: 'Workshop Làm Bánh',
+              color: 'emerald',
+              note: 'Bạn gái đã đi rồi nên không cần tìm hiểu.',
+              steps: [
+                { id: 'cs-e-1', text: 'Workshop làm bánh (bạn gái đã đi rồi nên không cần tìm hiểu)', research: false },
+                { id: 'cs-e-2', text: 'Đi ăn / dạo tự do', research: false }
+              ]
+            }
+          ],
+          bingo: [
+            { id: 'b-0', text: 'Nấu ăn', done: false, keywords: ['nấu ăn'] },
+            { id: 'b-1', text: 'Đi xem quần áo', done: false, keywords: ['quần áo', 'mall'] },
+            { id: 'b-2', text: 'Thuỷ cung', done: false, keywords: ['thuỷ cung', 'thủy cung'] },
+            { id: 'b-3', text: 'Bảo tàng', done: false, keywords: ['bảo tàng'] },
+            { id: 'b-4', text: 'Xem phim (ngoài rạp)', done: false, keywords: ['xem phim'] },
+
+            { id: 'b-5', text: 'Ftu tour', done: false, keywords: ['ftu'] },
+            { id: 'b-6', text: 'Chụp polaroid', done: false, keywords: ['polaroid'] },
+            { id: 'b-7', text: 'Balanced game (would you rather)', done: false, keywords: ['balanced', 'would you rather'] },
+            { id: 'b-8', text: 'Phố đi bộ + phố cổ', done: false, keywords: ['phố cổ', 'phố đi bộ', 'hàng quạt'] },
+            { id: 'b-9', text: 'Hust tour', done: false, keywords: ['hust', 'thăm bk'] },
+
+            { id: 'b-10', text: 'Đi bộ quanh hồ Gươm', done: false, keywords: ['hồ gươm'] },
+            { id: 'b-11', text: 'Chơi game', done: false, keywords: ['chơi game', 'game'] },
+            { id: 'b-12', text: 'Chụp photo booth', done: false, keywords: ['photobooth', 'photo booth'] },
+            { id: 'b-13', text: 'Đi viewing party esports', done: false, keywords: ['esports', 'viewing party'] },
+            { id: 'b-14', text: 'Đi workshop làm bánh', done: false, keywords: ['làm bánh'] },
+
+            { id: 'b-15', text: 'Làng gốm Bát Tràng', done: false, keywords: ['bát tràng'] },
+            { id: 'b-16', text: 'Công viên', done: false, keywords: ['công viên'] },
+            { id: 'b-17', text: 'Xem phim kinh dị', done: false, keywords: ['kinh dị'] },
+            { id: 'b-18', text: 'Đi xem múa rối nước', done: false, keywords: ['múa rối nước'] },
+            { id: 'b-19', text: 'Vũ Anh làm staff chụp ảnh cho tui!', done: false, keywords: ['staff chụp ảnh', 'chụp ảnh'] },
+
+            { id: 'b-20', text: 'Study date', done: false, keywords: ['study'] },
+            { id: 'b-21', text: 'Làm nhẫn', done: false, keywords: ['làm nhẫn'] },
+            { id: 'b-22', text: 'Ô tự chọn (bấm ✎ để nhập)', done: false, keywords: [] },
+            { id: 'b-23', text: 'Đi bơi', done: false, keywords: ['đi bơi'] },
+            { id: 'b-24', text: 'Thuê homestay', done: false, keywords: ['homestay'] }
+          ]
+        };
+      }
+
+      let state = loadState();
+      let undoStack = [];
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createDefaultState();
+          const parsed = JSON.parse(raw);
+          const def = createDefaultState();
+          return {
+            ...def,
+            ...parsed,
+            milestones: Array.isArray(parsed.milestones) ? parsed.milestones : def.milestones,
+            days: Array.isArray(parsed.days) ? parsed.days : def.days,
+            checklists: Array.isArray(parsed.checklists) ? parsed.checklists : def.checklists,
+            combos: Array.isArray(parsed.combos) ? parsed.combos : def.combos,
+            bingo: Array.isArray(parsed.bingo) && parsed.bingo.length === 25 ? parsed.bingo : def.bingo
+          };
+        } catch (err) {
+          return createDefaultState();
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          console.error('Save error:', err);
+        }
+      }
+
+      function pushUndo() {
+        undoStack.push(JSON.stringify(state));
+        if (undoStack.length > MAX_UNDO) {
+          undoStack.shift();
+        }
+      }
+
+      function performUndo() {
+        if (undoStack.length === 0) {
+          showToast('Không có thao tác nào để hoàn tác', 'info');
+          return;
+        }
+        const prev = undoStack.pop();
+        state = JSON.parse(prev);
+        saveState();
+        render();
+        showToast('↩ Đã hoàn tác thao tác vừa rồi', 'success');
+      }
+
+      function uid(prefix) {
+        return prefix + '-' + Math.random().toString(36).slice(2, 8);
+      }
+
+      function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function showToast(message, type) {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+        const el = document.createElement('div');
+        const styles =
+          type === 'success'
+            ? 'bg-stone-900 text-white border-stone-700'
+            : type === 'warn'
+            ? 'bg-amber-900 text-amber-50 border-amber-700'
+            : 'bg-white text-stone-800 border-stone-200';
+        el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg border text-xs sm:text-sm font-medium flex items-center justify-between gap-3 animate-fade-slide ${styles}`;
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.25s ease';
+          setTimeout(() => el.remove(), 260);
+        }, 2600);
+      }
+
+      // Helper computations
+      function isUnavailableDay(day) {
+        return (day.status || '').toLowerCase().includes('không gặp');
+      }
+
+      function dayHasResearch(day) {
+        if (day.tasks.some(t => t.research)) return true;
+        if (day.comboId) {
+          const combo = state.combos.find(c => c.id === day.comboId);
+          if (combo && combo.steps.some(s => s.research)) return true;
+        }
+        return false;
+      }
+
+      function getAllPlannedTextsLower() {
+        const chunks = [];
+        state.days.forEach(d => {
+          chunks.push(d.status || '', d.note || '');
+          d.tasks.forEach(t => chunks.push(t.text || ''));
+          if (d.comboId) {
+            const c = state.combos.find(x => x.id === d.comboId);
+            if (c) {
+              chunks.push(c.title || '');
+              c.steps.forEach(s => chunks.push(s.text || ''));
+            }
+          }
+        });
+        return chunks.join(' | ').toLowerCase();
+      }
+
+      function isBingoItemInSchedule(item, fullTextLower) {
+        const cellLower = (item.text || '').trim().toLowerCase();
+        if (!cellLower || cellLower.startsWith('ô tự chọn')) return false;
+        if (fullTextLower.includes(cellLower)) return true;
+        if (Array.isArray(item.keywords)) {
+          return item.keywords.some(kw => kw && fullTextLower.includes(kw.toLowerCase()));
+        }
+        return false;
+      }
+
+      function countBingoLines() {
+        const b = state.bingo;
+        const lines = [
+          // Rows
+          [0, 1, 2, 3, 4],
+          [5, 6, 7, 8, 9],
+          [10, 11, 12, 13, 14],
+          [15, 16, 17, 18, 19],
+          [20, 21, 22, 23, 24],
+          // Cols
+          [0, 5, 10, 15, 20],
+          [1, 6, 11, 16, 21],
+          [2, 7, 12, 17, 22],
+          [3, 8, 13, 18, 23],
+          [4, 9, 14, 19, 24],
+          // Diagonals
+          [0, 6, 12, 18, 24],
+          [4, 8, 12, 16, 20]
+        ];
+        const completedCells = new Set();
+        let lineCount = 0;
+        lines.forEach(line => {
+          if (line.every(idx => b[idx] && b[idx].done)) {
+            lineCount++;
+            line.forEach(idx => completedCells.add(idx));
+          }
+        });
+        return { lineCount, completedCells };
+      }
+
+      function getStatusPillStyle(status) {
+        const s = (status || '').toLowerCase();
+        if (s.includes('không gặp')) {
+          return 'bg-red-100 text-red-800 border-red-200';
+        }
+        if (s.includes('dự kiến')) {
+          return 'bg-sky-100 text-sky-800 border-sky-200';
+        }
+        if (s.includes('trống')) {
+          return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+        }
+        return 'bg-amber-100 text-amber-800 border-amber-200';
+      }
+
+      // Inline Edit Helper
+      function activateInlineInput(targetEl, currentValue, opts) {
+        if (!targetEl || targetEl.dataset.editing === '1') return;
+        targetEl.dataset.editing = '1';
+
+        const isTextarea = opts && opts.multiline;
+        const input = document.createElement(isTextarea ? 'textarea' : 'input');
+        if (!isTextarea) input.type = 'text';
+        input.value = currentValue || '';
+        if (opts && opts.placeholder) input.placeholder = opts.placeholder;
+        if (isTextarea) {
+          input.rows = 3;
+        }
+        input.className =
+          (opts && opts.inputClass) ||
+          'w-full px-2.5 py-1 rounded-lg border border-brand-500 bg-white text-stone-900 text-sm focus:outline-none ring-2 ring-brand-200';
+
+        let finished = false;
+        const commit = () => {
+          if (finished) return;
+          finished = true;
+          const nextVal = input.value.trim();
+          opts.onSave(nextVal);
+        };
+        const cancel = () => {
+          if (finished) return;
+          finished = true;
+          render();
+        };
+
+        input.addEventListener('blur', commit);
+        input.addEventListener('keydown', e => {
+          if (e.key === 'Enter' && (!isTextarea || e.ctrlKey || e.metaKey)) {
+            e.preventDefault();
+            commit();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            cancel();
+          }
+        });
+
+        targetEl.replaceWith(input);
+        input.focus();
+        if (!isTextarea) input.select();
+      }
+
+      // ==================== RENDERING ====================
+
+      function render() {
+        const app = document.getElementById('app');
+        if (!app) return;
+
+        const unavailableCount = state.days.filter(isUnavailableDay).length;
+        const researchDaysCount = state.days.filter(dayHasResearch).length;
+
+        const totalChecklistItems = state.checklists.reduce((acc, g) => acc + g.items.length, 0);
+        const doneChecklistItems = state.checklists.reduce(
+          (acc, g) => acc + g.items.filter(i => i.done).length,
+          0
+        );
+
+        const bingoDoneCount = state.bingo.filter(b => b.done).length;
+
+        app.innerHTML = `
+          <!-- HEADER & MILESTONE BAR -->
+          <header class="bg-white rounded-2xl border border-stone-200/90 shadow-sm p-4 sm:p-6 mb-5">
+            <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+              <div class="flex-1 min-w-0">
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-brand-50 text-brand-700 border border-brand-200 text-[11px] font-semibold mb-2">
+                  <span>✨ Hà Nội Holiday Planner</span>
+                  <span>•</span>
+                  <span>25/12/2026 – 10/01/2027</span>
+                </div>
+                <h1 data-action="edit-title" title="Bấm để sửa tiêu đề"
+                  class="editable-hover cursor-pointer text-xl sm:text-2xl lg:text-[26px] font-extrabold tracking-tight text-stone-900 leading-snug px-1 -mx-1">
+                  ${escapeHtml(state.title)}
+                </h1>
+                <p data-action="edit-subtitle" title="Bấm để sửa phụ đề"
+                  class="editable-hover cursor-pointer text-xs sm:text-sm text-stone-500 mt-1 px-1 -mx-1">
+                  ${escapeHtml(state.subtitle)}
+                </p>
+              </div>
+
+              <!-- Global Toolbar -->
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <button data-action="auto-suggest"
+                  class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer">
+                  <span>✨ Gợi ý xếp lịch tối ưu</span>
+                </button>
+                <button data-action="undo" ${undoStack.length === 0 ? 'disabled' : ''}
+                  class="inline-flex items-center gap-1 px-3 py-2 rounded-xl border text-xs sm:text-sm font-semibold transition ${
+                    undoStack.length === 0
+                      ? 'bg-stone-50 text-stone-300 border-stone-200 cursor-not-allowed'
+                      : 'bg-white hover:bg-stone-100 text-stone-700 border-stone-200 cursor-pointer'
+                  }">
+                  <span>↩ Hoàn tác</span>
+                  ${undoStack.length > 0 ? `<span class="text-[11px] px-1.5 py-0.2 rounded-full bg-stone-200 text-stone-700">${undoStack.length}</span>` : ''}
+                </button>
+                <button data-action="copy-messenger"
+                  class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs sm:text-sm font-semibold transition cursor-pointer">
+                  <span>📋 Copy gửi Messenger</span>
+                </button>
+                <button data-action="open-backup"
+                  class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-stone-100 text-stone-700 border border-stone-200 text-xs sm:text-sm font-semibold transition cursor-pointer">
+                  <span>💾 Sao lưu / Khôi phục JSON</span>
+                </button>
+                <button data-action="reset-default"
+                  class="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-white hover:bg-red-50 text-stone-500 hover:text-red-600 border border-stone-200 text-xs sm:text-sm font-semibold transition cursor-pointer">
+                  <span>↺ Đặt lại mặc định</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Milestone Pills -->
+            <div class="mt-4 pt-3.5 border-t border-stone-100 flex flex-wrap items-center gap-2">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-stone-400 mr-1">Mốc nhớ:</span>
+              ${state.milestones
+                .map(
+                  ms => `
+                <div class="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-full bg-amber-50/90 border border-amber-200/90 text-xs font-medium text-amber-950 group">
+                  <span data-action="edit-milestone" data-id="${ms.id}" title="Bấm để sửa mốc" class="cursor-pointer hover:underline">
+                    ${escapeHtml(ms.text)}
+                  </span>
+                  <button data-action="delete-milestone" data-id="${ms.id}" title="Xoá mốc này"
+                    class="w-5 h-5 rounded-full inline-flex items-center justify-center text-amber-700/70 hover:text-red-600 hover:bg-amber-200/70 transition cursor-pointer font-bold">
+                    ×
+                  </button>
+                </div>
+              `
+                )
+                .join('')}
+              <button data-action="add-milestone"
+                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-dashed border-stone-300 hover:border-brand-500 hover:text-brand-600 text-xs font-semibold text-stone-500 transition cursor-pointer">
+                <span>+ Thêm mốc</span>
+              </button>
+            </div>
+          </header>
+
+          <!-- NAVIGATION TABS -->
+          <nav class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2 mb-5">
+            ${renderTabButton('timeline', `📅 Lịch 17 Ngày (25/12 – 10/01)`, `${state.days.length}`)}
+            ${renderTabButton('checklist', `✅ Checklist Tùy Chỉnh`, `${doneChecklistItems}/${totalChecklistItems}`)}
+            ${renderTabButton('combos', `🎯 Kho Gói Hoạt Động (A–E)`, `${state.combos.length}`)}
+            ${renderTabButton('bingo', `🎲 Date Bingo 5×5`, `${bingoDoneCount}/25`)}
+          </nav>
+
+          <!-- ACTIVE TAB CONTENT -->
+          <main class="animate-fade-slide">
+            ${
+              state.activeTab === 'timeline'
+                ? renderTimelineTab(unavailableCount, researchDaysCount)
+                : state.activeTab === 'checklist'
+                ? renderChecklistTab(doneChecklistItems, totalChecklistItems)
+                : state.activeTab === 'combos'
+                ? renderCombosTab()
+                : renderBingoTab()
+            }
+          </main>
+        `;
+      }
+
+      function renderTabButton(tabKey, label, badgeText) {
+        const active = state.activeTab === tabKey;
+        return `
+          <button data-action="switch-tab" data-tab="${tabKey}"
+            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer border ${
+              active
+                ? 'bg-stone-900 text-white border-stone-900 shadow-sm'
+                : 'bg-white text-stone-600 border-stone-200 hover:bg-stone-100'
+            }">
+            <span>${label}</span>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${
+              active ? 'bg-white/20 text-white' : 'bg-stone-100 text-stone-600'
+            }">${badgeText}</span>
+          </button>
+        `;
+      }
+
+      // ==================== TAB 1: 17-DAY TIMELINE ====================
+
+      function renderTimelineTab(unavailableCount, researchDaysCount) {
+        const availableCount = state.days.length - unavailableCount;
+
+        const filteredDays = state.days.filter(day => {
+          if (state.timelineFilter === 'available') return !isUnavailableDay(day);
+          if (state.timelineFilter === 'unavailable') return isUnavailableDay(day);
+          if (state.timelineFilter === 'research') return dayHasResearch(day);
+          return true;
+        });
+
+        const filterBtn = (key, label) => {
+          const active = state.timelineFilter === key;
+          return `
+            <button data-action="set-filter" data-filter="${key}"
+              class="px-3.5 py-1.5 rounded-full text-xs font-semibold transition whitespace-nowrap cursor-pointer border ${
+                active
+                  ? 'bg-stone-900 text-white border-stone-900'
+                  : 'bg-white text-stone-600 border-stone-200 hover:bg-stone-100'
+              }">
+              ${label}
+            </button>
+          `;
+        };
+
+        return `
+          <!-- Filter Bar -->
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+              ${filterBtn('all', `Tất cả (${state.days.length})`)}
+              ${filterBtn('available', `Gặp được / Còn trống (${availableCount})`)}
+              ${filterBtn('unavailable', `🚫 Không gặp được (${unavailableCount})`)}
+              ${filterBtn('research', `🔍 Cần tìm hiểu (${researchDaysCount})`)}
+            </div>
+            <div class="text-xs text-stone-500">
+              Mẹo: Bấm vào nhãn góc phải để đổi trạng thái ngày, bấm vào việc để sửa chữ.
+            </div>
+          </div>
+
+          <!-- 17-Day Grid -->
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            ${filteredDays.map(day => renderDayCard(day)).join('')}
+          </div>
+        `;
+      }
+
+      function renderDayCard(day) {
+        const unavailable = isUnavailableDay(day);
+        const needsResearch = dayHasResearch(day);
+        const combo = day.comboId ? state.combos.find(c => c.id === day.comboId) : null;
+        const theme = combo ? COLOR_THEMES[combo.color] || COLOR_THEMES.rose : null;
+
+        const cardBorder = unavailable
+          ? 'border-red-200/90 bg-red-50/25'
+          : combo
+          ? 'border-stone-300 bg-white'
+          : 'border-stone-200/90 bg-white';
+
+        return `
+          <article class="rounded-2xl border ${cardBorder} shadow-sm p-4 flex flex-col justify-between transition hover:shadow-md">
+            <div>
+              <!-- Day Header -->
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-baseline gap-2">
+                  <span class="text-lg font-extrabold text-stone-900">${escapeHtml(day.dateStr)}</span>
+                  <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-stone-100 text-stone-600">${escapeHtml(day.dow)}</span>
+                </div>
+                <div class="flex items-center gap-1.5 flex-wrap justify-end">
+                  ${
+                    needsResearch
+                      ? `<button data-action="switch-tab" data-tab="checklist" title="Mở tab Checklist tìm hiểu"
+                          class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300 hover:bg-amber-200 transition cursor-pointer">
+                          🔍 Cần tìm hiểu
+                        </button>`
+                      : ''
+                  }
+                  <button data-action="open-day-status" data-id="${day.id}" title="Bấm để đổi trạng thái ngày"
+                    class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${getStatusPillStyle(day.status)} hover:opacity-85 transition cursor-pointer">
+                    <span>${escapeHtml(day.status)}</span>
+                    <span class="opacity-60 text-[10px]">▾</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Assigned Combo Box -->
+              ${
+                combo
+                  ? `
+                <div class="mt-3 rounded-xl border ${theme.border} ${theme.cardBg} p-3">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold border ${theme.badge} shrink-0">${escapeHtml(combo.code)}</span>
+                      <span class="text-xs font-bold text-stone-900 truncate">${escapeHtml(combo.title)}</span>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                      <button data-action="switch-tab" data-tab="combos" title="Sửa gói ở Kho Gói"
+                        class="text-[11px] font-semibold text-stone-500 hover:text-stone-900 px-1.5 py-0.5 rounded hover:bg-white/70 cursor-pointer">
+                        ✎
+                      </button>
+                      <button data-action="detach-combo" data-id="${day.id}" title="Gỡ gói khỏi ngày này"
+                        class="text-[11px] font-bold text-stone-500 hover:text-red-600 px-1.5 py-0.5 rounded hover:bg-white/70 cursor-pointer">
+                        ×
+                      </button>
+                    </div>
+                  </div>
+                  <ul class="mt-2 space-y-1 text-xs text-stone-700">
+                    ${combo.steps
+                      .map(
+                        st => `
+                      <li class="flex items-start gap-1.5">
+                        <span class="text-stone-400 mt-0.5">•</span>
+                        <span class="flex-1">${escapeHtml(st.text)} ${
+                          st.research
+                            ? '<span class="inline-block ml-1 px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-bold">🔍 Cần tìm hiểu</span>'
+                            : ''
+                        }</span>
+                      </li>
+                    `
+                      )
+                      .join('')}
+                  </ul>
+                </div>
+              `
+                  : ''
+              }
+
+              <!-- Tasks List -->
+              ${
+                day.tasks.length > 0
+                  ? `
+                <ul class="mt-3 space-y-1.5">
+                  ${day.tasks
+                    .map(
+                      (task, idx) => `
+                    <li class="group flex items-start justify-between gap-1.5 py-1 px-1.5 rounded-lg hover:bg-stone-50 text-xs sm:text-[13px]">
+                      <div class="flex items-start gap-2 flex-1 min-w-0">
+                        <input type="checkbox" ${task.done ? 'checked' : ''}
+                          data-action="toggle-day-task" data-day-id="${day.id}" data-task-id="${task.id}"
+                          class="mt-0.5 w-4 h-4 rounded border-stone-300 accent-[#e85d3f] cursor-pointer shrink-0" />
+                        <div class="flex-1 min-w-0 leading-snug">
+                          <span data-action="edit-day-task" data-day-id="${day.id}" data-task-id="${task.id}"
+                            title="Bấm để sửa nội dung"
+                            class="editable-hover cursor-pointer px-1 -mx-1 ${
+                              task.done ? 'line-through text-stone-400' : 'text-stone-800'
+                            }">
+                            ${escapeHtml(task.text)}
+                          </span>
+                          ${
+                            task.research
+                              ? '<span class="ml-1 inline-flex items-center px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-bold">🔍 Cần tìm hiểu thêm</span>'
+                              : ''
+                          }
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-0.5 shrink-0 opacity-100 sm:opacity-0 group-hover:opacity-100 transition">
+                        <button data-action="toggle-task-research" data-day-id="${day.id}" data-task-id="${task.id}"
+                          title="Bật/tắt nhãn 🔍 Cần tìm hiểu"
+                          class="px-1.5 py-0.5 rounded text-[11px] hover:bg-amber-100 text-stone-400 hover:text-amber-700 cursor-pointer">
+                          🔍
+                        </button>
+                        <button data-action="move-day-task" data-day-id="${day.id}" data-index="${idx}" data-dir="-1"
+                          ${idx === 0 ? 'disabled' : ''}
+                          title="Chuyển lên"
+                          class="px-1 py-0.5 rounded text-[11px] text-stone-400 hover:text-stone-800 disabled:opacity-25 cursor-pointer">
+                          ↑
+                        </button>
+                        <button data-action="move-day-task" data-day-id="${day.id}" data-index="${idx}" data-dir="1"
+                          ${idx === day.tasks.length - 1 ? 'disabled' : ''}
+                          title="Chuyển xuống"
+                          class="px-1 py-0.5 rounded text-[11px] text-stone-400 hover:text-stone-800 disabled:opacity-25 cursor-pointer">
+                          ↓
+                        </button>
+                        <button data-action="delete-day-task" data-day-id="${day.id}" data-task-id="${task.id}"
+                          title="Xoá việc"
+                          class="px-1.5 py-0.5 rounded text-xs font-bold text-stone-400 hover:text-red-600 cursor-pointer">
+                          ×
+                        </button>
+                      </div>
+                    </li>
+                  `
+                    )
+                    .join('')}
+                </ul>
+              `
+                  : !combo
+                  ? `<div class="mt-3 py-3 px-3 rounded-xl bg-stone-50/80 border border-dashed border-stone-200 text-xs text-stone-400 text-center">
+                      Chưa có hoạt động — thêm việc hoặc gắn Gói bên dưới
+                    </div>`
+                  : ''
+              }
+
+              <!-- Day Note -->
+              <div class="mt-2.5">
+                ${
+                  day.note
+                    ? `
+                  <div data-action="edit-day-note" data-id="${day.id}" title="Bấm để sửa ghi chú ngày"
+                    class="cursor-pointer text-[11px] text-stone-600 bg-stone-50 hover:bg-stone-100 px-2.5 py-1.5 rounded-lg border border-stone-200/70 flex items-start justify-between gap-2 transition">
+                    <span>📝 ${escapeHtml(day.note)}</span>
+                    <span class="text-stone-400 shrink-0">✎</span>
+                  </div>
+                `
+                    : `
+                  <button data-action="edit-day-note" data-id="${day.id}"
+                    class="text-[11px] text-stone-400 hover:text-stone-700 px-1.5 py-0.5 rounded hover:bg-stone-100 transition cursor-pointer">
+                    + Thêm ghi chú ngày
+                  </button>
+                `
+                }
+              </div>
+            </div>
+
+            <!-- Card Footer -->
+            <div class="mt-3.5 pt-3 border-t border-stone-100 flex items-center gap-2">
+              <button data-action="open-assign-combo" data-id="${day.id}"
+                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-brand-50 text-brand-700 hover:bg-brand-100 border border-brand-200/80 transition cursor-pointer shrink-0">
+                <span>${combo ? 'Đổi Gói' : '+ Gắn Gói (A–E)'}</span>
+              </button>
+              <form data-action="add-day-task" data-id="${day.id}" class="flex items-center gap-1 flex-1 min-w-0">
+                <input type="text" name="taskText" placeholder="+ Thêm việc..."
+                  class="w-full text-xs px-2.5 py-1.5 rounded-lg bg-stone-50 border border-stone-200 focus:bg-white focus:outline-none focus:border-brand-500 text-stone-800 placeholder:text-stone-400" />
+                <button type="submit" title="Thêm việc"
+                  class="px-2.5 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold transition cursor-pointer shrink-0">
+                  +
+                </button>
+              </form>
+            </div>
+          </article>
+        `;
+      }
+
+      // ==================== TAB 2: CUSTOMIZABLE CHECKLIST ====================
+
+      function renderChecklistTab(doneCount, totalCount) {
+        const pct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
+
+        return `
+          <!-- Checklist Header & Progress -->
+          <div class="bg-white rounded-2xl border border-stone-200 shadow-sm p-4 sm:p-5 mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <h2 class="text-base sm:text-lg font-extrabold text-stone-900">
+                  Checklist Chuẩn Bị & Tìm Hiểu Trước
+                </h2>
+                <span class="text-xs sm:text-sm font-extrabold text-brand-600">
+                  Đã xong ${doneCount} / ${totalCount} mục (${pct}%)
+                </span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-stone-100 overflow-hidden">
+                <div class="h-full bg-brand-500 rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+              </div>
+              <p class="text-xs text-stone-500 mt-2">
+                Mọi thành phần đều bấm sửa trực tiếp được: tiêu đề nhóm, nhãn phân loại, ghi chú tham khảo, từng đầu việc và ngày gắn kèm.
+              </p>
+            </div>
+            <button data-action="add-checklist-group"
+              class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer shrink-0">
+              <span>+ Thêm nhóm checklist mới</span>
+            </button>
+          </div>
+
+          <!-- Checklist Group Cards -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            ${state.checklists.map(group => renderChecklistGroupCard(group)).join('')}
+          </div>
+        `;
+      }
+
+      function renderChecklistGroupCard(group) {
+        const gDone = group.items.filter(i => i.done).length;
+        const gTotal = group.items.length;
+
+        const tagStyle = group.tag.includes('🔍')
+          ? 'bg-amber-100 text-amber-900 border-amber-300'
+          : group.tag.includes('✓')
+          ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+          : group.tag.includes('📅')
+          ? 'bg-sky-100 text-sky-900 border-sky-300'
+          : 'bg-violet-100 text-violet-900 border-violet-300';
+
+        return `
+          <section class="bg-white rounded-2xl border border-stone-200 shadow-sm p-4 sm:p-5 flex flex-col justify-between">
+            <div>
+              <!-- Group Header -->
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex-1 min-w-0">
+                  <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                    <button data-action="open-checklist-tag" data-id="${group.id}" title="Bấm để đổi nhãn nhóm"
+                      class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${tagStyle} hover:opacity-85 transition cursor-pointer">
+                      <span>${escapeHtml(group.tag)}</span>
+                      <span class="opacity-60">▾</span>
+                    </button>
+                    <span class="text-[11px] font-semibold text-stone-400">${gDone}/${gTotal} hoàn thành</span>
+                  </div>
+                  <h3 data-action="edit-checklist-title" data-id="${group.id}" title="Bấm để sửa tên nhóm"
+                    class="editable-hover cursor-pointer text-base sm:text-lg font-extrabold text-stone-900 px-1 -mx-1">
+                    ${escapeHtml(group.title)}
+                  </h3>
+                </div>
+
+                <!-- Group Controls -->
+                <div class="flex items-center gap-1 shrink-0">
+                  <button data-action="duplicate-checklist-group" data-id="${group.id}" title="Nhân bản nhóm này"
+                    class="px-2 py-1 rounded-lg text-xs font-semibold text-stone-500 hover:text-stone-900 hover:bg-stone-100 transition cursor-pointer">
+                    ❐ Nhân bản
+                  </button>
+                  <button data-action="delete-checklist-group" data-id="${group.id}" title="Xoá nhóm này"
+                    class="px-2 py-1 rounded-lg text-xs font-bold text-stone-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer">
+                    ×
+                  </button>
+                </div>
+              </div>
+
+              <!-- Group Note -->
+              <div class="mt-2.5">
+                ${
+                  group.note
+                    ? `
+                  <div data-action="edit-checklist-note" data-id="${group.id}" title="Bấm để sửa ghi chú / link tham khảo"
+                    class="cursor-pointer text-xs text-stone-600 bg-amber-50/60 hover:bg-amber-50 border border-amber-200/70 rounded-xl p-3 leading-relaxed flex items-start justify-between gap-2 transition">
+                    <span>${escapeHtml(group.note)}</span>
+                    <span class="text-amber-700/70 shrink-0 font-bold">✎</span>
+                  </div>
+                `
+                    : `
+                  <button data-action="edit-checklist-note" data-id="${group.id}"
+                    class="text-xs text-stone-400 hover:text-stone-700 px-2 py-1 rounded-lg hover:bg-stone-100 transition cursor-pointer">
+                    + Thêm ghi chú / link / giá tiền...
+                  </button>
+                `
+                }
+              </div>
+
+              <!-- Checklist Items -->
+              <ul class="mt-3.5 space-y-2">
+                ${group.items
+                  .map(
+                    (item, idx) => `
+                  <li class="group flex items-start justify-between gap-2 p-2 rounded-xl border border-stone-100 bg-stone-50/60 hover:bg-stone-50 transition">
+                    <div class="flex items-start gap-2.5 flex-1 min-w-0">
+                      <input type="checkbox" ${item.done ? 'checked' : ''}
+                        data-action="toggle-checklist-item" data-group-id="${group.id}" data-item-id="${item.id}"
+                        class="mt-0.5 w-4 h-4 rounded border-stone-300 accent-[#e85d3f] cursor-pointer shrink-0" />
+                      <div class="flex-1 min-w-0">
+                        <span data-action="edit-checklist-item" data-group-id="${group.id}" data-item-id="${item.id}"
+                          title="Bấm để sửa nội dung mục"
+                          class="editable-hover cursor-pointer text-xs sm:text-[13px] leading-snug px-1 -mx-1 ${
+                            item.done ? 'line-through text-stone-400' : 'text-stone-800 font-medium'
+                          }">
+                          ${escapeHtml(item.text)}
+                        </span>
+                        <div class="mt-1 flex items-center gap-1.5">
+                          <button data-action="open-checklist-item-date" data-group-id="${group.id}" data-item-id="${item.id}"
+                            title="Bấm để gắn hoặc đổi ngày trên lịch"
+                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold border transition cursor-pointer ${
+                              item.dateRef
+                                ? 'bg-brand-50 text-brand-700 border-brand-200 hover:bg-brand-100'
+                                : 'bg-white text-stone-400 border-stone-200 hover:text-stone-700'
+                            }">
+                            <span>📅 ${item.dateRef ? `Ngày ${escapeHtml(item.dateRef)}` : 'Gắn ngày'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Item Reorder & Delete -->
+                    <div class="flex items-center gap-0.5 shrink-0">
+                      <button data-action="move-checklist-item" data-group-id="${group.id}" data-index="${idx}" data-dir="-1"
+                        ${idx === 0 ? 'disabled' : ''} title="Di chuyển lên"
+                        class="px-1.5 py-0.5 rounded text-xs text-stone-400 hover:text-stone-800 disabled:opacity-25 cursor-pointer">
+                        ↑
+                      </button>
+                      <button data-action="move-checklist-item" data-group-id="${group.id}" data-index="${idx}" data-dir="1"
+                        ${idx === group.items.length - 1 ? 'disabled' : ''} title="Di chuyển xuống"
+                        class="px-1.5 py-0.5 rounded text-xs text-stone-400 hover:text-stone-800 disabled:opacity-25 cursor-pointer">
+                        ↓
+                      </button>
+                      <button data-action="delete-checklist-item" data-group-id="${group.id}" data-item-id="${item.id}"
+                        title="Xoá mục này"
+                        class="px-1.5 py-0.5 rounded text-xs font-bold text-stone-400 hover:text-red-600 cursor-pointer">
+                        ×
+                      </button>
+                    </div>
+                  </li>
+                `
+                  )
+                  .join('')}
+              </ul>
+            </div>
+
+            <!-- Add Item Input -->
+            <form data-action="add-checklist-item" data-id="${group.id}" class="mt-4 pt-3 border-t border-stone-100 flex items-center gap-2">
+              <input type="text" name="itemText" placeholder="+ Thêm mục mới... (nhấn Enter để lưu)"
+                class="flex-1 text-xs sm:text-sm px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 focus:bg-white focus:outline-none focus:border-brand-500 text-stone-800 placeholder:text-stone-400" />
+              <button type="submit"
+                class="px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold transition cursor-pointer shrink-0">
+                Thêm
+              </button>
+            </form>
+          </section>
+        `;
+      }
+
+      // ==================== TAB 3: ACTIVITY COMBOS (A-E) ====================
+
+      function renderCombosTab() {
+        return `
+          <div class="bg-white rounded-2xl border border-stone-200 shadow-sm p-4 sm:p-5 mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base sm:text-lg font-extrabold text-stone-900">Kho Gói Hoạt Động Linh Hoạt (A–E)</h2>
+              <p class="text-xs sm:text-sm text-stone-500 mt-0.5">
+                Bấm sửa trực tiếp tên gói, ghi chú, từng bước bên trong hoặc gắn thẳng vào một ngày trống trên lịch.
+              </p>
+            </div>
+            <button data-action="add-combo"
+              class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer shrink-0">
+              <span>+ Tạo Gói mới</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            ${state.combos.map(combo => renderComboCard(combo)).join('')}
+          </div>
+        `;
+      }
+
+      function renderComboCard(combo) {
+        const theme = COLOR_THEMES[combo.color] || COLOR_THEMES.rose;
+        const assignedDays = state.days.filter(d => d.comboId === combo.id);
+
+        return `
+          <article class="rounded-2xl border ${theme.border} bg-white shadow-sm p-4 sm:p-5 flex flex-col justify-between">
+            <div>
+              <!-- Top Code, Color Swatches & Delete -->
+              <div class="flex items-center justify-between gap-2 mb-2.5">
+                <div class="flex items-center gap-2">
+                  <span data-action="edit-combo-code" data-id="${combo.id}" title="Bấm sửa mã gói"
+                    class="cursor-pointer px-2.5 py-0.5 rounded-lg text-xs font-extrabold border ${theme.badge}">
+                    ${escapeHtml(combo.code)}
+                  </span>
+                  <div class="flex items-center gap-1">
+                    ${Object.keys(COLOR_THEMES)
+                      .map(
+                        cKey => `
+                      <button data-action="set-combo-color" data-id="${combo.id}" data-color="${cKey}"
+                        title="Đổi sang màu ${COLOR_THEMES[cKey].label}"
+                        class="w-4 h-4 rounded-full ${COLOR_THEMES[cKey].dot} ${
+                          combo.color === cKey ? 'ring-2 ring-offset-1 ring-stone-800' : 'opacity-45 hover:opacity-100'
+                        } transition cursor-pointer"></button>
+                    `
+                      )
+                      .join('')}
+                  </div>
+                </div>
+                <button data-action="delete-combo" data-id="${combo.id}" title="Xoá gói này"
+                  class="px-2 py-0.5 rounded-lg text-xs font-bold text-stone-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer">
+                  ×
+                </button>
+              </div>
+
+              <!-- Title -->
+              <h3 data-action="edit-combo-title" data-id="${combo.id}" title="Bấm sửa tên gói"
+                class="editable-hover cursor-pointer text-base sm:text-lg font-extrabold text-stone-900 px-1 -mx-1">
+                ${escapeHtml(combo.title)}
+              </h3>
+
+              <!-- Note -->
+              <div class="mt-1.5">
+                ${
+                  combo.note
+                    ? `
+                  <p data-action="edit-combo-note" data-id="${combo.id}" title="Bấm sửa ghi chú gói"
+                    class="editable-hover cursor-pointer text-xs text-stone-500 px-1 -mx-1">
+                    💡 ${escapeHtml(combo.note)}
+                  </p>
+                `
+                    : `
+                  <button data-action="edit-combo-note" data-id="${combo.id}"
+                    class="text-xs text-stone-400 hover:text-stone-700 px-1 py-0.5 rounded cursor-pointer">
+                    + Thêm ghi chú gói
+                  </button>
+                `
+                }
+              </div>
+
+              <!-- Steps -->
+              <ul class="mt-3.5 space-y-2">
+                ${combo.steps
+                  .map(
+                    (step, idx) => `
+                  <li class="group flex items-start justify-between gap-2 p-2 rounded-xl ${theme.cardBg} border ${theme.border}">
+                    <div class="flex items-start gap-2 flex-1 min-w-0">
+                      <span class="text-xs font-extrabold text-stone-400 mt-0.5">${idx + 1}.</span>
+                      <div class="flex-1 min-w-0 text-xs sm:text-[13px]">
+                        <span data-action="edit-combo-step" data-combo-id="${combo.id}" data-step-id="${step.id}"
+                          title="Bấm sửa bước này"
+                          class="editable-hover cursor-pointer font-medium text-stone-800 px-1 -mx-1">
+                          ${escapeHtml(step.text)}
+                        </span>
+                        <div class="mt-1">
+                          <button data-action="toggle-combo-step-research" data-combo-id="${combo.id}" data-step-id="${step.id}"
+                            title="Bấm để chuyển đổi trạng thái"
+                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer ${
+                              step.research
+                                ? 'bg-amber-100 text-amber-800 border-amber-300 hover:bg-amber-200'
+                                : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                            }">
+                            ${step.research ? '🔍 Cần tìm hiểu' : '✓ Đã quen'}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="flex items-center gap-0.5 shrink-0">
+                      <button data-action="move-combo-step" data-combo-id="${combo.id}" data-index="${idx}" data-dir="-1"
+                        ${idx === 0 ? 'disabled' : ''} title="Chuyển lên"
+                        class="px-1 py-0.5 rounded text-xs text-stone-400 hover:text-stone-800 disabled:opacity-25 cursor-pointer">
+                        ↑
+                      </button>
+                      <button data-action="move-combo-step" data-combo-id="${combo.id}" data-index="${idx}" data-dir="1"
+                        ${idx === combo.steps.length - 1 ? 'disabled' : ''} title="Chuyển xuống"
+                        class="px-1 py-0.5 rounded text-xs text-stone-400 hover:text-stone-800 disabled:opacity-25 cursor-pointer">
+                        ↓
+                      </button>
+                      <button data-action="delete-combo-step" data-combo-id="${combo.id}" data-step-id="${step.id}"
+                        title="Xoá bước"
+                        class="px-1.5 py-0.5 rounded text-xs font-bold text-stone-400 hover:text-red-600 cursor-pointer">
+                        ×
+                      </button>
+                    </div>
+                  </li>
+                `
+                  )
+                  .join('')}
+              </ul>
+
+              <!-- Add Step Form -->
+              <form data-action="add-combo-step" data-id="${combo.id}" class="mt-3 flex items-center gap-1.5">
+                <input type="text" name="stepText" placeholder="+ Thêm bước hoạt động..."
+                  class="flex-1 text-xs px-2.5 py-1.5 rounded-lg bg-stone-50 border border-stone-200 focus:bg-white focus:outline-none focus:border-brand-500" />
+                <button type="submit"
+                  class="px-2.5 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold cursor-pointer">
+                  +
+                </button>
+              </form>
+            </div>
+
+            <!-- Footer: Assigned Days & Quick Assign -->
+            <div class="mt-4 pt-3 border-t border-stone-100 flex items-center justify-between gap-2">
+              <div class="text-[11px] text-stone-500 truncate">
+                ${
+                  assignedDays.length > 0
+                    ? `Đang gắn: <strong class="text-stone-800">${assignedDays.map(d => d.dateStr).join(', ')}</strong>`
+                    : 'Chưa gắn vào ngày nào'
+                }
+              </div>
+              <button data-action="open-assign-day-for-combo" data-id="${combo.id}"
+                class="px-3 py-1.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold transition cursor-pointer shrink-0">
+                📅 Gắn vào ngày
+              </button>
+            </div>
+          </article>
+        `;
+      }
+
+      // ==================== TAB 4: DATE BINGO 5x5 ====================
+
+      function renderBingoTab() {
+        const { lineCount, completedCells } = countBingoLines();
+        const doneCount = state.bingo.filter(b => b.done).length;
+        const fullScheduleText = getAllPlannedTextsLower();
+
+        return `
+          <div class="bg-white rounded-2xl border border-stone-200 shadow-sm p-4 sm:p-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+              <div>
+                <h2 class="text-base sm:text-lg font-extrabold text-stone-900">Date Bingo 5×5</h2>
+                <p class="text-xs sm:text-sm text-stone-500 mt-0.5">
+                  Bấm vào ô để đánh dấu hoàn thành • Bấm nút <span class="font-bold text-stone-700">✎</span> (hoặc double-click) để sửa chữ bất kỳ ô nào.
+                </p>
+              </div>
+              <div class="flex items-center gap-2.5 shrink-0">
+                <div class="px-3.5 py-2 rounded-xl bg-brand-50 border border-brand-200 text-center">
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-brand-700">Đường Bingo</div>
+                  <div class="text-lg font-extrabold text-brand-600">${lineCount}</div>
+                </div>
+                <div class="px-3.5 py-2 rounded-xl bg-stone-100 border border-stone-200 text-center">
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-stone-500">Đã tick</div>
+                  <div class="text-lg font-extrabold text-stone-900">${doneCount}/25</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 5x5 Board -->
+            <div class="max-w-3xl mx-auto grid grid-cols-5 gap-1.5 sm:gap-2.5">
+              ${state.bingo
+                .map((cell, idx) => {
+                  const inLine = completedCells.has(idx);
+                  const inSchedule = isBingoItemInSchedule(cell, fullScheduleText);
+
+                  const cellClasses = cell.done
+                    ? inLine
+                      ? 'bg-brand-500 text-white border-brand-600 shadow-md'
+                      : 'bg-emerald-500 text-white border-emerald-600 shadow-sm'
+                    : 'bg-stone-50 hover:bg-stone-100 text-stone-800 border-stone-200';
+
+                  return `
+                    <div data-action="toggle-bingo" data-index="${idx}"
+                      class="relative aspect-square rounded-xl sm:rounded-2xl border p-1.5 sm:p-2.5 flex flex-col items-center justify-center text-center cursor-pointer transition select-none group ${cellClasses}">
+                      <button data-action="edit-bingo" data-index="${idx}" title="Sửa nội dung ô này"
+                        class="absolute top-1 right-1 w-5 h-5 rounded-md text-[10px] font-bold flex items-center justify-center transition cursor-pointer ${
+                          cell.done
+                            ? 'bg-black/20 text-white hover:bg-black/35'
+                            : 'bg-white/90 text-stone-500 hover:text-stone-900 border border-stone-200 opacity-80 sm:opacity-0 group-hover:opacity-100'
+                        }">
+                        ✎
+                      </button>
+
+                      <span class="text-[10px] sm:text-xs md:text-[13px] font-bold leading-tight line-clamp-4 px-0.5">
+                        ${escapeHtml(cell.text)}
+                      </span>
+
+                      ${
+                        inSchedule
+                          ? `<span class="mt-1 px-1.5 py-0.2 rounded-full text-[9px] sm:text-[10px] font-bold ${
+                              cell.done
+                                ? 'bg-white/25 text-white'
+                                : 'bg-sky-100 text-sky-800 border border-sky-200'
+                            }">
+                            Trong lịch
+                          </span>`
+                          : ''
+                      }
+                    </div>
+                  `;
+                })
+                .join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      // ==================== MODALS ====================
+
+      function openModal(html) {
+        const backdrop = document.getElementById('modal-backdrop');
+        const content = document.getElementById('modal-content');
+        content.innerHTML = html;
+        backdrop.classList.remove('hidden');
+      }
+
+      function closeModal() {
+        const backdrop = document.getElementById('modal-backdrop');
+        backdrop.classList.add('hidden');
+      }
+
+      function showDayStatusModal(dayId) {
+        const day = state.days.find(d => d.id === dayId);
+        if (!day) return;
+
+        openModal(`
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base sm:text-lg font-extrabold text-stone-900">
+              Trạng thái ngày ${escapeHtml(day.dateStr)} (${escapeHtml(day.dow)})
+            </h3>
+            <button data-action="close-modal" class="w-8 h-8 rounded-full hover:bg-stone-100 text-stone-500 font-bold cursor-pointer">×</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2 mb-4">
+            ${STATUS_PRESETS.map(
+              preset => `
+              <button data-action="apply-day-status" data-id="${day.id}" data-status="${escapeHtml(preset)}"
+                class="px-3 py-2.5 rounded-xl border text-xs sm:text-sm font-bold text-left transition cursor-pointer ${
+                  day.status === preset
+                    ? 'border-brand-500 bg-brand-50 text-brand-700'
+                    : 'border-stone-200 hover:bg-stone-50 text-stone-800'
+                }">
+                ${escapeHtml(preset)}
+              </button>
+            `
+            ).join('')}
+          </div>
+          <form data-action="apply-custom-day-status" data-id="${day.id}" class="flex items-center gap-2">
+            <input type="text" name="customStatus" value="${escapeHtml(day.status)}" placeholder="Hoặc nhập nhãn tuỳ ý..."
+              class="flex-1 text-xs sm:text-sm px-3 py-2 rounded-xl border border-stone-300 focus:outline-none focus:border-brand-500" />
+            <button type="submit"
+              class="px-4 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs sm:text-sm font-bold cursor-pointer">
+              Lưu
+            </button>
+          </form>
+        `);
+      }
+
+      function showAssignComboToDayModal(dayId) {
+        const day = state.days.find(d => d.id === dayId);
+        if (!day) return;
+
+        openModal(`
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-base sm:text-lg font-extrabold text-stone-900">
+                Gắn Gói vào ngày ${escapeHtml(day.dateStr)} (${escapeHtml(day.dow)})
+              </h3>
+              <p class="text-xs text-stone-500">Chọn một gói hoạt động để xếp vào ngày này.</p>
+            </div>
+            <button data-action="close-modal" class="w-8 h-8 rounded-full hover:bg-stone-100 text-stone-500 font-bold cursor-pointer">×</button>
+          </div>
+          <div class="space-y-2.5">
+            ${state.combos
+              .map(c => {
+                const theme = COLOR_THEMES[c.color] || COLOR_THEMES.rose;
+                const active = day.comboId === c.id;
+                return `
+                <button data-action="assign-combo-pair" data-day-id="${day.id}" data-combo-id="${c.id}"
+                  class="w-full text-left p-3.5 rounded-xl border transition cursor-pointer ${
+                    active ? 'border-brand-500 bg-brand-50/60' : 'border-stone-200 hover:bg-stone-50'
+                  }">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                      <span class="px-2 py-0.5 rounded-md text-xs font-extrabold border ${theme.badge}">${escapeHtml(c.code)}</span>
+                      <span class="font-bold text-sm text-stone-900">${escapeHtml(c.title)}</span>
+                    </div>
+                    ${active ? '<span class="text-xs font-bold text-brand-600">Đang chọn ✓</span>' : ''}
+                  </div>
+                  <div class="mt-1.5 text-xs text-stone-600">
+                    ${c.steps.map(s => escapeHtml(s.text)).join(' → ')}
+                  </div>
+                </button>
+              `;
+              })
+              .join('')}
+          </div>
+          ${
+            day.comboId
+              ? `
+            <div class="mt-4 pt-3 border-t border-stone-100 flex justify-end">
+              <button data-action="detach-combo-close" data-id="${day.id}"
+                class="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold cursor-pointer">
+                Gỡ gói hiện tại
+              </button>
+            </div>
+          `
+              : ''
+          }
+        `);
+      }
+
+      function showAssignDayForComboModal(comboId) {
+        const combo = state.combos.find(c => c.id === comboId);
+        if (!combo) return;
+
+        openModal(`
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-base sm:text-lg font-extrabold text-stone-900">
+                Chọn ngày cho ${escapeHtml(combo.code)} — ${escapeHtml(combo.title)}
+              </h3>
+              <p class="text-xs text-stone-500">Các ngày không gặp được được đánh dấu mờ bên dưới.</p>
+            </div>
+            <button data-action="close-modal" class="w-8 h-8 rounded-full hover:bg-stone-100 text-stone-500 font-bold cursor-pointer">×</button>
+          </div>
+          <div class="space-y-1.5 max-h-[55vh] overflow-y-auto pr-1">
+            ${state.days
+              .map(day => {
+                const unavail = isUnavailableDay(day);
+                const isSame = day.comboId === combo.id;
+                const otherCombo = day.comboId && !isSame ? state.combos.find(x => x.id === day.comboId) : null;
+                return `
+                <button data-action="assign-combo-pair" data-day-id="${day.id}" data-combo-id="${combo.id}"
+                  class="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border text-left transition cursor-pointer ${
+                    isSame
+                      ? 'border-brand-500 bg-brand-50'
+                      : unavail
+                      ? 'border-red-100 bg-red-50/40 opacity-70 hover:opacity-100'
+                      : 'border-stone-200 hover:bg-stone-50'
+                  }">
+                  <div>
+                    <span class="font-extrabold text-xs sm:text-sm text-stone-900">${escapeHtml(day.dateStr)} (${escapeHtml(day.dow)})</span>
+                    <span class="ml-2 text-[11px] font-semibold px-2 py-0.5 rounded-full border ${getStatusPillStyle(day.status)}">${escapeHtml(day.status)}</span>
+                  </div>
+                  <div class="text-xs font-semibold shrink-0">
+                    ${
+                      isSame
+                        ? '<span class="text-brand-600">Đang gắn ✓</span>'
+                        : otherCombo
+                        ? `<span class="text-amber-700">Đang có ${escapeHtml(otherCombo.code)}</span>`
+                        : '<span class="text-stone-400">Chọn →</span>'
+                    }
+                  </div>
+                </button>
+              `;
+              })
+              .join('')}
+          </div>
+        `);
+      }
+
+      function showChecklistTagModal(groupId) {
+        const group = state.checklists.find(g => g.id === groupId);
+        if (!group) return;
+
+        openModal(`
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base sm:text-lg font-extrabold text-stone-900">Đổi nhãn nhóm Checklist</h3>
+            <button data-action="close-modal" class="w-8 h-8 rounded-full hover:bg-stone-100 text-stone-500 font-bold cursor-pointer">×</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2 mb-4">
+            ${CHECKLIST_TAG_PRESETS.map(
+              tag => `
+              <button data-action="apply-checklist-tag" data-id="${group.id}" data-tag="${escapeHtml(tag)}"
+                class="px-3 py-2.5 rounded-xl border text-xs sm:text-sm font-bold text-left transition cursor-pointer ${
+                  group.tag === tag ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-stone-200 hover:bg-stone-50'
+                }">
+                ${escapeHtml(tag)}
+              </button>
+            `
+            ).join('')}
+          </div>
+          <form data-action="apply-custom-checklist-tag" data-id="${group.id}" class="flex items-center gap-2">
+            <input type="text" name="customTag" value="${escapeHtml(group.tag)}" placeholder="Hoặc tự gõ nhãn mới..."
+              class="flex-1 text-xs sm:text-sm px-3 py-2 rounded-xl border border-stone-300 focus:outline-none focus:border-brand-500" />
+            <button type="submit"
+              class="px-4 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs sm:text-sm font-bold cursor-pointer">
+              Lưu
+            </button>
+          </form>
+        `);
+      }
+
+      function showChecklistItemDateModal(groupId, itemId) {
+        const group = state.checklists.find(g => g.id === groupId);
+        if (!group) return;
+        const item = group.items.find(i => i.id === itemId);
+        if (!item) return;
+
+        openModal(`
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-base sm:text-lg font-extrabold text-stone-900">Gắn ngày cho mục Checklist</h3>
+              <p class="text-xs text-stone-500 line-clamp-1">${escapeHtml(item.text)}</p>
+            </div>
+            <button data-action="close-modal" class="w-8 h-8 rounded-full hover:bg-stone-100 text-stone-500 font-bold cursor-pointer">×</button>
+          </div>
+          <div class="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-[50vh] overflow-y-auto">
+            <button data-action="apply-checklist-item-date" data-group-id="${group.id}" data-item-id="${item.id}" data-date=""
+              class="px-2.5 py-2 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                !item.dateRef ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-stone-200 hover:bg-stone-50 text-stone-600'
+              }">
+              Không gắn
+            </button>
+            ${state.days
+              .map(
+                d => `
+              <button data-action="apply-checklist-item-date" data-group-id="${group.id}" data-item-id="${item.id}" data-date="${escapeHtml(d.dateStr)}"
+                class="px-2.5 py-2 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                  item.dateRef === d.dateStr
+                    ? 'border-brand-500 bg-brand-50 text-brand-700'
+                    : 'border-stone-200 hover:bg-stone-50 text-stone-800'
+                }">
+                ${escapeHtml(d.dateStr)} (${escapeHtml(d.dow)})
+              </button>
+            `
+              )
+              .join('')}
+          </div>
+        `);
+      }
+
+      function showAutoSuggestModal() {
+        openModal(`
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-base sm:text-lg font-extrabold text-stone-900">✨ Gợi ý xếp lịch tối ưu</h3>
+            <button data-action="close-modal" class="w-8 h-8 rounded-full hover:bg-stone-100 text-stone-500 font-bold cursor-pointer">×</button>
+          </div>
+          <p class="text-xs sm:text-sm text-stone-600 leading-relaxed mb-3">
+            Hệ thống sẽ tự động bỏ qua các ngày <strong>🚫 Không gặp được</strong> (31/12, 01/01, 05/01, 06/01) và các ngày bận cố định, sau đó rải 5 gói vào các ngày đẹp nhất:
+          </p>
+          <ul class="space-y-2 text-xs sm:text-sm bg-stone-50 p-3.5 rounded-xl border border-stone-200 mb-4">
+            <li>• <strong>27/12 (CN):</strong> Gói A — Hoàn Kiếm & Phố Cổ <em>(khớp suất múa rối nước 09:30 sáng CN)</em></li>
+            <li>• <strong>28/12 (T2):</strong> Gói B — Workshop & FTU <em>(ngày thường có không khí sinh viên)</em></li>
+            <li>• <strong>29/12 (T3):</strong> Gói C — Thăm BK <em>(ngày thường gặp bạn BK)</em></li>
+            <li>• <strong>04/01 (T2):</strong> Gói D — Thuê Phòng Xem Phim <em>(chill nhẹ sau homestay)</em></li>
+            <li>• <strong>07/01 (T5):</strong> Gói E — Workshop Làm Bánh</li>
+          </ul>
+          <div class="flex items-center justify-end gap-2">
+            <button data-action="close-modal"
+              class="px-4 py-2 rounded-xl border border-stone-200 hover:bg-stone-100 text-xs sm:text-sm font-bold text-stone-700 cursor-pointer">
+              Huỷ
+            </button>
+            <button data-action="confirm-auto-suggest"
+              class="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs sm:text-sm font-bold cursor-pointer">
+              Áp dụng ngay (có thể Hoàn tác)
+            </button>
+          </div>
+        `);
+      }
+
+      function showBackupModal() {
+        const jsonStr = JSON.stringify(state, null, 2);
+        openModal(`
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-base sm:text-lg font-extrabold text-stone-900">💾 Sao lưu / Khôi phục dữ liệu JSON</h3>
+            <button data-action="close-modal" class="w-8 h-8 rounded-full hover:bg-stone-100 text-stone-500 font-bold cursor-pointer">×</button>
+          </div>
+          <p class="text-xs text-stone-500 mb-3">
+            Tải xuống tệp <code>.json</code> để lưu trữ hoặc gửi sang máy khác, hoặc dán nội dung JSON vào ô bên dưới để khôi phục.
+          </p>
+          <div class="flex flex-wrap items-center gap-2 mb-3">
+            <button data-action="download-json"
+              class="px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold cursor-pointer">
+              ⬇ Tải tệp JSON về máy
+            </button>
+            <label class="px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-bold cursor-pointer">
+              ⬆ Chọn tệp JSON từ máy
+              <input type="file" accept=".json,application/json" data-action="upload-json" class="hidden" />
+            </label>
+          </div>
+          <textarea id="backup-json-box" rows="7"
+            class="w-full text-[11px] font-mono p-3 rounded-xl border border-stone-300 bg-stone-50 focus:bg-white focus:outline-none focus:border-brand-500">${escapeHtml(jsonStr)}</textarea>
+          <div class="mt-3 flex items-center justify-end gap-2">
+            <button data-action="close-modal"
+              class="px-3.5 py-2 rounded-xl border border-stone-200 text-xs font-bold text-stone-600 hover:bg-stone-100 cursor-pointer">
+              Đóng
+            </button>
+            <button data-action="import-json-text"
+              class="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold cursor-pointer">
+              Khôi phục từ ô JSON
+            </button>
+          </div>
+        `);
+      }
+
+      function showResetConfirmModal() {
+        openModal(`
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-base sm:text-lg font-extrabold text-stone-900">↺ Đặt lại toàn bộ về mặc định?</h3>
+            <button data-action="close-modal" class="w-8 h-8 rounded-full hover:bg-stone-100 text-stone-500 font-bold cursor-pointer">×</button>
+          </div>
+          <p class="text-xs sm:text-sm text-stone-600 mb-4">
+            Thao tác này sẽ khôi phục lịch 17 ngày, checklist, các gói A–E và bảng Bingo về trạng thái ban đầu (bạn vẫn có thể bấm <strong>↩ Hoàn tác</strong> nếu đổi ý).
+          </p>
+          <div class="flex items-center justify-end gap-2">
+            <button data-action="close-modal"
+              class="px-4 py-2 rounded-xl border border-stone-200 hover:bg-stone-100 text-xs sm:text-sm font-bold text-stone-700 cursor-pointer">
+              Huỷ
+            </button>
+            <button data-action="confirm-reset-default"
+              class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs sm:text-sm font-bold cursor-pointer">
+              Đặt lại mặc định
+            </button>
+          </div>
+        `);
+      }
+
+      // ==================== EXPORT MESSENGER SUMMARY ====================
+
+      function copyMessengerSummary() {
+        const lines = [];
+        lines.push(`📅 ${state.title.toUpperCase()}`);
+        lines.push('────────────────────');
+
+        state.days.forEach(day => {
+          const combo = day.comboId ? state.combos.find(c => c.id === day.comboId) : null;
+          lines.push(`\n🔸 ${day.dateStr} (${day.dow}) [${day.status}]`);
+          if (combo) {
+            lines.push(`  🎯 ${combo.code}: ${combo.title} (${combo.steps.map(s => s.text).join(' → ')})`);
+          }
+          day.tasks.forEach(t => {
+            lines.push(`  ${t.done ? '✅' : '•'} ${t.text}${t.research ? ' [🔍 Cần tìm hiểu]' : ''}`);
+          });
+          if (day.note && !isUnavailableDay(day)) {
+            lines.push(`  📝 ${day.note}`);
+          }
+        });
+
+        const pendingResearch = [];
+        state.checklists.forEach(g => {
+          g.items.forEach(i => {
+            if (!i.done) {
+              pendingResearch.push(`  - [${g.title}] ${i.text}${i.dateRef ? ` (${i.dateRef})` : ''}`);
+            }
+          });
+        });
+
+        if (pendingResearch.length > 0) {
+          lines.push('\n🔍 CHECKLIST CẦN TÌM HIỂU / CHUẨN BỊ:');
+          lines.push(...pendingResearch);
+        }
+
+        const text = lines.join('\n');
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+          document.execCommand('copy');
+          showToast('📋 Đã copy lịch trình để dán thẳng vào Messenger!', 'success');
+        } catch (err) {
+          showToast('Không thể copy tự động, hãy thử Sao lưu JSON.', 'warn');
+        }
+        textarea.remove();
+      }
+
+      // ==================== EVENT DELEGATION ====================
+
+      document.addEventListener('click', e => {
+        // Close modal when clicking backdrop
+        if (e.target && e.target.id === 'modal-backdrop') {
+          closeModal();
+          return;
+        }
+
+        const target = e.target.closest('[data-action]');
+        if (!target) return;
+
+        const action = target.dataset.action;
+
+        // Prevent bubbling on bingo edit button
+        if (action === 'edit-bingo') {
+          e.stopPropagation();
+        }
+
+        switch (action) {
+          case 'close-modal': {
+            closeModal();
+            break;
+          }
+
+          case 'switch-tab': {
+            state.activeTab = target.dataset.tab;
+            saveState();
+            render();
+            break;
+          }
+
+          case 'set-filter': {
+            state.timelineFilter = target.dataset.filter;
+            saveState();
+            render();
+            break;
+          }
+
+          case 'undo': {
+            performUndo();
+            break;
+          }
+
+          case 'copy-messenger': {
+            copyMessengerSummary();
+            break;
+          }
+
+          case 'open-backup': {
+            showBackupModal();
+            break;
+          }
+
+          case 'download-json': {
+            const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'lich-ky-nghi-25-12-den-10-01.json';
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('⬇ Đã tải tệp sao lưu JSON', 'success');
+            break;
+          }
+
+          case 'import-json-text': {
+            const box = document.getElementById('backup-json-box');
+            if (!box) return;
+            try {
+              const parsed = JSON.parse(box.value);
+              if (!parsed || !Array.isArray(parsed.days)) {
+                throw new Error('Invalid structure');
+              }
+              pushUndo();
+              const def = createDefaultState();
+              state = { ...def, ...parsed };
+              saveState();
+              closeModal();
+              render();
+              showToast('✓ Đã khôi phục dữ liệu thành công!', 'success');
+            } catch (err) {
+              showToast('Dữ liệu JSON không hợp lệ, vui lòng kiểm tra lại.', 'warn');
+            }
+            break;
+          }
+
+          case 'reset-default': {
+            showResetConfirmModal();
+            break;
+          }
+
+          case 'confirm-reset-default': {
+            pushUndo();
+            state = createDefaultState();
+            saveState();
+            closeModal();
+            render();
+            showToast('↺ Đã đặt lại toàn bộ về mặc định', 'success');
+            break;
+          }
+
+          // Header inline edits
+          case 'edit-title': {
+            activateInlineInput(target, state.title, {
+              inputClass: 'w-full px-2.5 py-1 rounded-xl border border-brand-500 bg-white text-xl sm:text-2xl font-extrabold text-stone-900 focus:outline-none',
+              onSave: val => {
+                if (val && val !== state.title) {
+                  pushUndo();
+                  state.title = val;
+                  saveState();
+                }
+                render();
+              }
+            });
+            break;
+          }
+
+          case 'edit-subtitle': {
+            activateInlineInput(target, state.subtitle, {
+              inputClass: 'w-full px-2.5 py-1 rounded-lg border border-brand-500 bg-white text-xs sm:text-sm text-stone-700 focus:outline-none',
+              onSave: val => {
+                if (val !== state.subtitle) {
+                  pushUndo();
+                  state.subtitle = val;
+                  saveState();
+                }
+                render();
+              }
+            });
+            break;
+          }
+
+          // Milestones
+          case 'edit-milestone': {
+            const ms = state.milestones.find(m => m.id === target.dataset.id);
+            if (!ms) break;
+            activateInlineInput(target, ms.text, {
+              inputClass: 'px-2 py-0.5 rounded-md border border-amber-500 bg-white text-xs text-stone-900 focus:outline-none min-w-[220px]',
+              onSave: val => {
+                if (val && val !== ms.text) {
+                  pushUndo();
+                  ms.text = val;
+                  saveState();
+                }
+                render();
+              }
+            });
+            break;
+          }
+
+          case 'delete-milestone': {
+            pushUndo();
+            state.milestones = state.milestones.filter(m => m.id !== target.dataset.id);
+            saveState();
+            render();
+            break;
+          }
+
+          case 'add-milestone': {
+            pushUndo();
+            const newId = uid('ms');
+            state.milestones.push({ id: newId, text: '📌 Mốc mới (bấm để sửa)' });
+            saveState();
+            render();
+            const el = document.querySelector(`[data-action="edit-milestone"][data-id="${newId}"]`);
+            if (el) el.click();
+            break;
+          }
+
+          // Auto Suggest
+          case 'auto-suggest': {
+            showAutoSuggestModal();
+            break;
+          }
+
+          case 'confirm-auto-suggest': {
+            pushUndo();
+            const mapping = {
+              '2026-12-27': 'combo-a',
+              '2026-12-28': 'combo-b',
+              '2026-12-29': 'combo-c',
+              '2027-01-04': 'combo-d',
+              '2027-01-07': 'combo-e'
+            };
+            Object.entries(mapping).forEach(([dayId, comboId]) => {
+              const d = state.days.find(x => x.id === dayId);
+              const c = state.combos.find(x => x.id === comboId);
+              if (d && c && !isUnavailableDay(d)) {
+                d.comboId = comboId;
+              }
+            });
+            state.activeTab = 'timeline';
+            state.timelineFilter = 'all';
+            saveState();
+            closeModal();
+            render();
+            showToast('✨ Đã xếp 5 gói vào các ngày đẹp nhất!', 'success');
+            break;
+          }
+
+          // Day Status & Notes & Tasks
+          case 'open-day-status': {
+            showDayStatusModal(target.dataset.id);
+            break;
+          }
+
+          case 'apply-day-status': {
+            const day = state.days.find(d => d.id === target.dataset.id);
+            if (day) {
+              pushUndo();
+              day.status = target.dataset.status;
+              if (isUnavailableDay(day) && !day.note) {
+                day.note = 'Hai đứa không gặp được hôm nay';
+              }
+              saveState();
+            }
+            closeModal();
+            render();
+            break;
+          }
+
+          case 'edit-day-note': {
+            const day = state.days.find(d => d.id === target.dataset.id);
+            if (!day) break;
+            activateInlineInput(target, day.note, {
+              placeholder: 'Nhập ghi chú ngày (để trống để xoá)...',
+              inputClass: 'w-full px-2.5 py-1.5 rounded-lg border border-brand-500 bg-white text-xs text-stone-800 focus:outline-none',
+              onSave: val => {
+                if (val !== day.note) {
+                  pushUndo();
+                  day.note = val;
+                  saveState();
+                }
+                render();
+              }
+            });
+            break;
+          }
+
+          case 'toggle-day-task': {
+            const day = state.days.find(d => d.id === target.dataset.dayId);
+            const task = day && day.tasks.find(t => t.id === target.dataset.taskId);
+            if (task) {
+              pushUndo();
+              task.done = !task.done;
+              saveState();
+              render();
+            }
+            break;
+          }
+
+          case 'edit-day-task': {
+            const day = state.days.find(d => d.id === target.dataset.dayId);
+            const task = day && day.tasks.find(t => t.id === target.dataset.taskId);
+            if (!task) break;
+            activateInlineInput(target, task.text, {
+              inputClass: 'w-full px-2 py-0.5 rounded-lg border border-brand-500 bg-white text-xs sm:text-[13px] text-stone-900 focus:outline-none',
+              onSave: val => {
+                if (val && val !== task.text) {
+                  pushUndo();
+                  task.text = val;
+                  saveState();
+                }
+                render();
+              }
+            });
+            break;
+          }
+
+          case 'toggle-task-research': {
+            const day = state.days.find(d => d.id === target.dataset.dayId);
+            const task = day && day.tasks.find(t => t.id === target.dataset.taskId);
+            if (task) {
+              pushUndo();
+              task.research = !task.research;
+              saveState();
+              render();
+            }
+            break;
+          }
+
+          case 'move-day-task': {
+            const day = state.days.find(d => d.id === target.dataset.dayId);
+            const idx = Number(target.dataset.index);
+            const dir = Number(target.dataset.dir);
+            if (day && idx + dir >= 0 && idx + dir < day.tasks.length) {
+              pushUndo();
+              const [moved] = day.tasks.splice(idx, 1);
+              day.tasks.splice(idx + dir, 0, moved);
+              saveState();
+              render();
+            }
+            break;
+          }
+
+          case 'delete-day-task': {
+            const day = state.days.find(d => d.id === target.dataset.dayId);
+            if (day) {
+              pushUndo();
+              day.tasks = day.tasks.filter(t => t.id !== target.dataset.taskId);
+              saveState();
+              render();
+            }
+            break;
+          }
+
+          case 'open-assign-combo': {
+            showAssignComboToDayModal(target.dataset.id);
+            break;
+          }
+
+          case 'open-assign-day-for-combo': {
+            showAssignDayForComboModal(target.dataset.id);
+            break;
+          }
+
+          case 'assign-combo-pair': {
+            const day = state.days.find(d => d.id === target.dataset.dayId);
+            const combo = state.combos.find(c => c.id === target.dataset.comboId);
+            if (day && combo) {
+              pushUndo();
+              day.comboId = combo.id;
+              saveState();
+              showToast(`✓ Đã gắn ${combo.code} vào ngày ${day.dateStr}`, 'success');
+            }
+            closeModal();
+            render();
+            break;
+          }
+
+          case 'detach-combo': {
+            const day = state.days.find(d => d.id === target.dataset.id);
+            if (day) {
+              pushUndo();
+              day.comboId = null;
+              saveState();
+              render();
+            }
+            break;
+          }
+
+          case 'detach-combo-close': {
+            const day = state.days.find(d => d.id === target.dataset.id);
+            if (day) {
+              pushUndo();
+              day.comboId = null;
+              saveState();
+            }
+            closeModal();
+            render();
+            break;
+          }
+
+          // ==================== CHECKLIST ACTIONS ====================
+
+          case 'add-checklist-group': {
+            pushUndo();
+            const newId = uid('cl');
+            state.checklists.push({
+              id: newId,
+              title: '📋 Nhóm checklist mới (bấm để sửa)',
+              tag: '🔍 Cần tìm hiểu',
+              note: '',
+              items: [
+                { id: uid('cli'), text: 'Đầu việc đầu tiên (bấm để sửa)', done: false, dateRef: '' }
+              ]
+            });
+            saveState();
+            render();
+            showToast('+ Đã thêm nhóm checklist mới', 'success');
+            break;
+          }
+
+          case 'duplicate-checklist-group': {
+            const src = state.checklists.find(g => g.id === target.dataset.id);
+            if (!src) break;
+            pushUndo();
+            const copy = {
+              id: uid('cl'),
+              title: src.title + ' (Bản sao)',
+              tag: src.tag,
+              note: src.note,
+              items: src.items.map(it => ({
+                id: uid('cli'),
+                text: it.text,
+                done: false,
+                dateRef: it.dateRef
+              }))
+            };
+            state.checklists.push(copy);
+            saveState();
+            render();
+            showToast('❐ Đã nhân bản nhóm checklist', 'success');
+            break;
+          }
+
+          case 'delete-checklist-group': {
+            pushUndo();
+            state.checklists = state.checklists.filter(g => g.id !== target.dataset.id);
+            saveState();
+            render();
+            showToast('Đã xoá nhóm checklist', 'info');
+            break;
+          }
+
+          case 'edit-checklist-title': {
+            const group = state.checklists.find(g => g.id === target.dataset.id);
+            if (!group) break;
+            activateInlineInput(target, group.title, {
+              inputClass: 'w-full px-2.5 py-1 rounded-xl border border-brand-500 bg-white text-base sm:text-lg font-extrabold text-stone-900 focus:outline-none',
+              onSave: val => {
+                if (val && val !== group.title) {
+                  pushUndo();
+                  group.title = val;
+                  saveState();
+                }
+                render();
+              }
+            });
+            break;
+          }
+
+          case 'open-checklist-tag': {
+            showChecklistTagModal(target.dataset.id);
+            break;
+          }
+
+          case 'apply-checklist-tag': {
+            const group = state.checklists.find(g => g.id === target.dataset.id);
+            if (group) {
+              pushUndo();
+              group.tag = target.dataset.tag;
+              saveState();
+            }
+            closeModal();
+            render();
+            break;
+          }
+
+          case 'edit-checklist-note': {
+            const group = state.checklists.find(g => g.id === target.dataset.id);
+            if (!group) break;
+            activateInlineInput(target, group.note, {
+              multiline: true,
+              placeholder: 'Nhập ghi chú, link fanpage, giá tiền... (Ctrl+Enter để lưu)',
+              inputClass: 'w-full p-2.5 rounded-xl border border-brand-500 bg-white text-xs text-stone-800 focus:outline-none',
+              onSave: val => {
+                if (val !== group.note) {
+                  pushUndo();
+                  group.note = val;
+                  saveState();
+                }
+                render();
+              }
+            });
+            break;
+          }
+
+          case 'toggle-checklist-item': {
+            const group = state.checklists.find(g => g.id === target.dataset.groupId);
+            const item = group && group.items.find(i => i.id === target.dataset.itemId);
+            if (item) {
+              pushUndo();
+              item.done = !item.done;
+              saveState();
+              render();
+            }
+            break;
+          }
+
+          case 'edit-checklist-item': {
+            const group = state.checklists.find(g => g.id === target.dataset.groupId);
+            const item = group && group.items.find(i => i.id === target.dataset.itemId);
+            if (!item) break;
+            activateInlineInput(target, item.text, {
+              inputClass: 'w-full px-2 py-0.5 rounded-lg border border-brand-500 bg-white text-xs sm:text-[13px] text-stone-900 focus:outline-none',
+              onSave: val => {
+                if (val && val !== item.text) {
+                  pushUndo();
+                  item.text = val;
+                  saveState();
+                }
+                render();
+              }
+            });
+            break;
+          }
+
+          case 'open-checklist-item-date': {
+            showChecklistItemDateModal(target.dataset.groupId, target.dataset.itemId);
+            break;
+          }
+
+          case 'apply-checklist-item-date': {
+            const group = state.checklists.find(g => g.id === target.dataset.groupId);
+            const item = group && group.items.find(i => i.id === target.dataset.itemId);
+            if (item) {
+              pushUndo();
+              item.dateRef = target.dataset.date;
+              saveState();
+            }
+            closeModal();
+            render();
+            break;
+          }
+
+          case 'move-checklist-item': {
+            const group = state.checklists.find(g => g.id === target.dataset.groupId);
+            const idx = Number(target.dataset.index);
+            const dir = Number(target.dataset.dir);
+            if (group && idx + dir >= 0 && idx + dir < group.items.length) {
+              pushUndo();
+              const [moved] = group.items.splice(idx, 1);
+              group.items.splice(idx + dir, 0, moved);
+              saveState();
+              render();
+            }
+            break;
+          }
+
+          case 'delete-checklist-item': {
+            const group = state.checklists.find(g => g.id === target.dataset.groupId);
+            if (group) {
+              pushUndo();
+              group.items = group.items.filter(i => i.id !== target.dataset.itemId);
+              saveState();
+              render();
+            }
+            break;
+          }
+
+          // ==================== COMBOS ACTIONS ====================
+
+          case 'add-combo': {
+            pushUndo();
+            const nextChar = String.fromCharCode(65 + state.combos.length);
+            state.combos.push({
+              id: uid('combo'),
+              code: `Gói ${nextChar}`,
+              title: 'Gói Hoạt Động Mới',
+              color: 'sky',
+              note: '',
+              steps: [
+                { id: uid('cs'), text: 'Hoạt động 1 (bấm để sửa)', research: false }
+              ]
+            });
+            saveState();
+            render();
+            showToast('+ Đã tạo gói hoạt động mới', 'success');
+            break;
+          }
+
+          case 'delete-combo': {
+            const cId = target.dataset.id;
+            pushUndo();
+            state.combos = state.combos.filter(c => c.id !== cId);
+            state.days.forEach(d => {
+              if (d.comboId === cId) d.comboId = null;
+            });
+            saveState();
+            render();
+            showToast('Đã xoá gói hoạt động', 'info');
+            break;
+          }
+
+          case 'set-combo-color': {
+            const combo = state.combos.find(c => c.id === target.dataset.id);
+            if (combo) {
+              pushUndo();
+              combo.color = target.dataset.color;
+              saveState();
+              render();
+            }
+            break;
+          }
+
+          case 'edit-combo-code': {
+            const combo = state.combos.find(c => c.id === target.dataset.id);
+            if (!combo) break;
+            activateInlineInput(target, combo.code, {
+              inputClass: 'w-24 px-2 py-0.5 rounded-lg border border-brand-500 bg-white text-xs font-extrabold text-stone-900 focus:outline-none',
+              onSave: val => {
+                if (val && val !== combo.code) {
+                  pushUndo();
+                  combo.code = val;
+                  saveState();
+                }
+                render();
+              }
+            });
+            break;
+          }
+
+          case 'edit-combo-title': {
+            const combo = state.combos.find(c => c.id === target.dataset.id);
+            if (!combo) break;
+            activateInlineInput(target, combo.title, {
+              inputClass: 'w-full px-2.5 py-1 rounded-xl border border-brand-500 bg-white text-base sm:text-lg font-extrabold text-stone-900 focus:outline-none',
+              onSave: val => {
+                if (val && val !== combo.title) {
+                  pushUndo();
+                  combo.title = val;
+                  saveState();
+                }
+                render();
+              }
+            });
+            break;
+          }
+
+          case 'edit-combo-note': {
+            const combo = state.combos.find(c => c.id === target.dataset.id);
+            if (!combo) break;
+            activateInlineInput(target, combo.note, {
+              placeholder: 'Nhập ghi chú cho gói...',
+              inputClass: 'w-full px-2.5 py-1 rounded-lg border border-brand-500 bg-white text-xs text-stone-700 focus:outline-none',
+              onSave: val => {
+                if (val !== combo.note) {
+                  pushUndo();
+                  combo.note = val;
+                  saveState();
+                }
+                render();
+              }
+            });
+            break;
+          }
+
+          case 'edit-combo-step': {
+            const combo = state.combos.find(c => c.id === target.dataset.comboId);
+            const step = combo && combo.steps.find(s => s.id === target.dataset.stepId);
+            if (!step) break;
+            activateInlineInput(target, step.text, {
+              inputClass: 'w-full px-2 py-0.5 rounded-lg border border-brand-500 bg-white text-xs sm:text-[13px] text-stone-900 focus:outline-none',
+              onSave: val => {
+                if (val && val !== step.text) {
+                  pushUndo();
+                  step.text = val;
+                  saveState();
+                }
+                render();
+              }
+            });
+            break;
+          }
+
+          case 'toggle-combo-step-research': {
+            const combo = state.combos.find(c => c.id === target.dataset.comboId);
+            const step = combo && combo.steps.find(s => s.id === target.dataset.stepId);
+            if (step) {
+              pushUndo();
+              step.research = !step.research;
+              saveState();
+              render();
+            }
+            break;
+          }
+
+          case 'move-combo-step': {
+            const combo = state.combos.find(c => c.id === target.dataset.comboId);
+            const idx = Number(target.dataset.index);
+            const dir = Number(target.dataset.dir);
+            if (combo && idx + dir >= 0 && idx + dir < combo.steps.length) {
+              pushUndo();
+              const [moved] = combo.steps.splice(idx, 1);
+              combo.steps.splice(idx + dir, 0, moved);
+              saveState();
+              render();
+            }
+            break;
+          }
+
+          case 'delete-combo-step': {
+            const combo = state.combos.find(c => c.id === target.dataset.comboId);
+            if (combo) {
+              pushUndo();
+              combo.steps = combo.steps.filter(s => s.id !== target.dataset.stepId);
+              saveState();
+              render();
+            }
+            break;
+          }
+
+          // ==================== BINGO ACTIONS ====================
+
+          case 'toggle-bingo': {
+            const idx = Number(target.dataset.index);
+            if (state.bingo[idx]) {
+              pushUndo();
+              state.bingo[idx].done = !state.bingo[idx].done;
+              saveState();
+              render();
+            }
+            break;
+          }
+
+          case 'edit-bingo': {
+            const idx = Number(target.dataset.index);
+            const cell = state.bingo[idx];
+            if (!cell) break;
+            const span = target.parentElement.querySelector('span');
+            if (!span) break;
+            activateInlineInput(span, cell.text, {
+              inputClass: 'w-full px-1.5 py-1 rounded-lg border border-brand-500 bg-white text-stone-900 text-xs font-bold text-center focus:outline-none',
+              onSave: val => {
+                if (val && val !== cell.text) {
+                  pushUndo();
+                  cell.text = val;
+                  saveState();
+                }
+                render();
+              }
+            });
+            break;
+          }
+        }
+      });
+
+      // Double-click on Bingo cell to edit text directly
+      document.addEventListener('dblclick', e => {
+        const cellEl = e.target.closest('[data-action="toggle-bingo"]');
+        if (!cellEl) return;
+        const editBtn = cellEl.querySelector('[data-action="edit-bingo"]');
+        if (editBtn) editBtn.click();
+      });
+
+      // Form submissions via event delegation
+      document.addEventListener('submit', e => {
+        const form = e.target.closest('form[data-action]');
+        if (!form) return;
+        e.preventDefault();
+
+        const action = form.dataset.action;
+
+        if (action === 'add-day-task') {
+          const input = form.querySelector('input[name="taskText"]');
+          const val = input ? input.value.trim() : '';
+          if (!val) return;
+          const day = state.days.find(d => d.id === form.dataset.id);
+          if (day) {
+            pushUndo();
+            day.tasks.push({ id: uid('t'), text: val, done: false, research: false });
+            saveState();
+            render();
+          }
+        } else if (action === 'apply-custom-day-status') {
+          const input = form.querySelector('input[name="customStatus"]');
+          const val = input ? input.value.trim() : '';
+          if (!val) return;
+          const day = state.days.find(d => d.id === form.dataset.id);
+          if (day) {
+            pushUndo();
+            day.status = val;
+            saveState();
+          }
+          closeModal();
+          render();
+        } else if (action === 'add-checklist-item') {
+          const input = form.querySelector('input[name="itemText"]');
+          const val = input ? input.value.trim() : '';
+          if (!val) return;
+          const group = state.checklists.find(g => g.id === form.dataset.id);
+          if (group) {
+            pushUndo();
+            group.items.push({ id: uid('cli'), text: val, done: false, dateRef: '' });
+            saveState();
+            render();
+          }
+        } else if (action === 'apply-custom-checklist-tag') {
+          const input = form.querySelector('input[name="customTag"]');
+          const val = input ? input.value.trim() : '';
+          if (!val) return;
+          const group = state.checklists.find(g => g.id === form.dataset.id);
+          if (group) {
+            pushUndo();
+            group.tag = val;
+            saveState();
+          }
+          closeModal();
+          render();
+        } else if (action === 'add-combo-step') {
+          const input = form.querySelector('input[name="stepText"]');
+          const val = input ? input.value.trim() : '';
+          if (!val) return;
+          const combo = state.combos.find(c => c.id === form.dataset.id);
+          if (combo) {
+            pushUndo();
+            combo.steps.push({ id: uid('cs'), text: val, research: false });
+            saveState();
+            render();
+          }
+        }
+      });
+
+      // File upload handler for JSON restore
+      document.addEventListener('change', e => {
+        const input = e.target;
+        if (!input || input.dataset.action !== 'upload-json') return;
+        const file = input.files && input.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (!parsed || !Array.isArray(parsed.days)) {
+              throw new Error('Invalid file');
+            }
+            pushUndo();
+            const def = createDefaultState();
+            state = { ...def, ...parsed };
+            saveState();
+            closeModal();
+            render();
+            showToast('✓ Đã nhập tệp JSON thành công!', 'success');
+          } catch (err) {
+            showToast('Tệp JSON không đúng định dạng lịch trình.', 'warn');
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      // Close modal with Escape key
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+          const backdrop = document.getElementById('modal-backdrop');
+          if (backdrop && !backdrop.classList.contains('hidden')) {
+            closeModal();
+          }
+        }
+      });
+
+      // Initial render
+      render();
+    })();
+  </script>
+</body>
+</html>
